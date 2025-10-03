@@ -1,7 +1,7 @@
 // src/pages/ManagerReportsPage.jsx
 import React, { useEffect, useMemo, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+import API_BASE from "../lib/api";
 
 function toISODate(d) {
   const pad = (n) => String(n).padStart(2, "0");

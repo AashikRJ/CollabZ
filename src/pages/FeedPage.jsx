@@ -8,7 +8,7 @@ import { toImg, onImgError } from "../lib/img";
 import CommentThread from "../components/CommentThread";
 import { Link } from "react-router-dom";
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+import API_BASE from "../lib/api";
 
 export default function FeedPage() {
   const token = localStorage.getItem("token");

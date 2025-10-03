@@ -3,7 +3,7 @@ import Navbar from "../components/Navbar";
 import Toast from "../components/Toast";
 import { toImg, onImgError } from "../lib/img";
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+import API_BASE from "../lib/api";
 
 export default function ProfilePage() {
   const token = localStorage.getItem("token");

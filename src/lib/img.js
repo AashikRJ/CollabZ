@@ -1,5 +1,5 @@
 // src/lib/img.js
-const API_BASE = "http://localhost:5269";
+import API_BASE from "../lib/api";
 
 export function toImg(url) {
   if (!url) return "/avatar.png";

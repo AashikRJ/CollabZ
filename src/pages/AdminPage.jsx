@@ -6,7 +6,7 @@ import UsersTable from "../components/UsersTable";
 import AdminFeed from "../pages/AdminFeed";
 import { toImg, onImgError } from "../lib/img";   // helpers
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+import API_BASE from "../lib/api";
 
 /* ---------- API Helpers ---------- */
 async function apiGet(path) {

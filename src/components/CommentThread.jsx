@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import CommentForm from "./CommentForm";
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+import API_BASE from "../lib/api";
 
 
 // Build a nested tree from a flat list

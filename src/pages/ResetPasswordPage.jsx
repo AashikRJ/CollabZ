@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+import API_BASE from "../lib/api";
 
 // simple strength evaluator (letters+numbers minimum)
 function evaluateStrength(pw) {

@@ -1,7 +1,7 @@
 // src/pages/RegisterPage.jsx
 import React, { useEffect, useMemo, useState } from "react";
 
-const API_BASE = import.meta.env.VITE_API_BASE;
+import API_BASE from "../lib/api";
 
 function strengthInfo(pw) {
   let score = 0;
