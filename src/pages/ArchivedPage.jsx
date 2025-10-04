@@ -62,7 +62,7 @@ export default function ArchivedPage() {
     }
   };
 
-  // ✅ helper to detect video
+  // detect video
   const isVideoItem = (m) => {
     const t = (m?.type || "").toString().toLowerCase();
     if (t === "video") return true;
@@ -80,24 +80,33 @@ export default function ArchivedPage() {
 
       {/* Content */}
       <div className="max-w-5xl mx-auto px-4 pt-20 pb-6">
-        <div className="bg-white border rounded-xl p-4 mb-4 flex items-center justify-between">
-          <div className="font-semibold text-slate-800">Archived</div>
-          <div className="flex items-center gap-3">
-            <img
-              src={toImg(user?.profilePictureUrl)}
-              alt={user?.displayName || "User"}
-              className="w-9 h-9 rounded-full object-cover"
-              onError={onImgError}
-            />
-            <span className="text-sm text-slate-600">
-              Signed in as <b>{user?.displayName || "User"}</b>
-            </span>
-            <Link
-              to="/feed"
-              className="text-sm px-3 py-1 rounded bg-slate-100 hover:bg-slate-200"
-            >
-              Feed
-            </Link>
+        {/* Header bar */}
+        <div className="bg-white border rounded-xl p-4 mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="font-semibold text-slate-800 text-lg">Archived</div>
+
+            <div className="flex items-center gap-3">
+              {/* solid circle avatar, always */}
+              <div className="w-10 h-10 shrink-0 rounded-full overflow-hidden ring-1 ring-slate-200">
+                <img
+                  src={toImg(user?.profilePictureUrl)}
+                  alt={user?.displayName || "User"}
+                  className="w-full h-full object-cover"
+                  onError={onImgError}
+                />
+              </div>
+
+              <span className="text-sm text-slate-600">
+                Signed in as <b className="text-slate-800">{user?.displayName || "User"}</b>
+              </span>
+
+              <Link
+                to="/feed"
+                className="text-sm px-3 py-1 rounded bg-slate-100 hover:bg-slate-200"
+              >
+                Feed
+              </Link>
+            </div>
           </div>
         </div>
 
@@ -116,17 +125,18 @@ export default function ArchivedPage() {
             {items.map((p) => (
               <li key={p.id} className="bg-white rounded-xl border p-4">
                 <div className="flex items-center gap-3 mb-2">
-                  <img
-                    src={toImg(p.authorAvatarUrl)}
-                    alt={p.authorName}
-                    className="w-9 h-9 rounded-full object-cover"
-                    onError={onImgError}
-                  />
+                  <div className="w-9 h-9 shrink-0 rounded-full overflow-hidden ring-1 ring-slate-200">
+                    <img
+                      src={toImg(p.authorAvatarUrl)}
+                      alt={p.authorName}
+                      className="w-full h-full object-cover"
+                      onError={onImgError}
+                    />
+                  </div>
                   <div>
                     <div className="font-medium text-slate-800">{p.title}</div>
                     <div className="text-xs text-slate-500">
-                      by {p.authorName} •{" "}
-                      {new Date(p.createdAt).toLocaleString()}
+                      by {p.authorName} • {new Date(p.createdAt).toLocaleString()}
                     </div>
                   </div>
                 </div>
