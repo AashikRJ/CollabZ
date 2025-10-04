@@ -1,6 +1,4 @@
-// src/pages/RegisterPage.jsx
 import React, { useEffect, useMemo, useState } from "react";
-
 import API_BASE from "../lib/api";
 
 function strengthInfo(pw) {
@@ -35,7 +33,7 @@ export default function RegisterPage() {
   const [showModal, setShowModal] = useState(false);
   const [countdown, setCountdown] = useState(3);
 
-  // touched flags for showing field errors only after interaction
+  // touched flags
   const [touched, setTouched] = useState({
     name: false,
     email: false,
@@ -62,10 +60,17 @@ export default function RegisterPage() {
     [email]
   );
   const nameValid = useMemo(() => displayName.trim().length > 0, [displayName]);
+
+  // ✅ Updated password validation (letters, numbers & symbols, ≥8 chars)
   const passPolicyOk = useMemo(
-    () => password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password),
+    () =>
+      password.length >= 8 &&
+      /[A-Za-z]/.test(password) &&
+      /\d/.test(password) &&
+      /[^A-Za-z0-9]/.test(password),
     [password]
   );
+
   const confirmOk = useMemo(
     () => confirm.length > 0 && confirm === password,
     [confirm, password]
@@ -73,11 +78,11 @@ export default function RegisterPage() {
 
   const isFormValid = nameValid && emailValid && passPolicyOk && confirmOk;
 
-  // field-level messages
+  // field messages
   const nameMsg = !nameValid ? "Display name is required." : "";
   const emailMsg = !emailValid ? "Enter a valid email address." : "";
   const passMsg = !passPolicyOk
-    ? "Password must be ≥ 8 chars and include letters & numbers."
+    ? "Password must be ≥ 8 chars and include letters, numbers, and a symbol."
     : "";
   const confirmMsg = !confirmOk ? "Passwords must match." : "";
 
@@ -120,20 +125,33 @@ export default function RegisterPage() {
         return;
       }
 
-      // gather server-side validation messages (if any)
-      let title = " Email already exists.";
+      // ✅ Improved server error handling
+      let title = "Registration failed.";
       let list = [];
       try {
         const data = await res.json();
-        if (data.title) title = data.title;
-        if (data.errors) {
+
+        if (res.status === 409) {
+          title = "Email already exists.";
+        } else if (data?.message) {
+          title = data.message;
+        } else if (data?.title) {
+          title = data.title;
+        }
+
+        if (Array.isArray(data?.errors)) {
+          list = data.errors.map((e) => e.description || e);
+        } else if (data?.errors && typeof data.errors === "object") {
           for (const [k, v] of Object.entries(data.errors)) {
             list.push(`${k}: ${Array.isArray(v) ? v.join(" ") : v}`);
           }
-        } else if (data.detail) {
+        } else if (data?.detail) {
           list.push(data.detail);
         }
-      } catch {}
+      } catch {
+        list.push("Unexpected error occurred.");
+      }
+
       setBanner(title);
       setServerErrors(list);
     } finally {
@@ -199,26 +217,6 @@ export default function RegisterPage() {
             )}
           </div>
 
-          {/* Department (optional) */}
-          {/* <div>
-            <label className="block text-sm font-medium text-slate-700">
-              Department (optional)
-            </label>
-            <select
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 bg-white"
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-              disabled={deptLoading}
-            >
-              <option value="">— None —</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </div> */}
-
           {/* Password */}
           <div>
             <label className="block text-sm font-medium text-slate-700">
@@ -238,24 +236,35 @@ export default function RegisterPage() {
             )}
 
             {password && (
-              <div className="mt-2">
-                <div className="h-2 w-full bg-slate-200 rounded-full">
-                  <div
-                    className={`h-full ${
-                      pwStrength.score >= 4
-                        ? "bg-emerald-500"
-                        : pwStrength.score >= 3
-                        ? "bg-yellow-500"
-                        : "bg-rose-500"
-                    } rounded-full transition-all`}
-                    style={{ width: `${(pwStrength.score / 5) * 100}%` }}
-                  />
-                </div>
-                <p className="text-xs mt-1 text-slate-500">
-                  Strength: {pwStrength.label}
-                </p>
+            <div className="mt-2">
+              {/* width still reflects overall strength; color reflects policy */}
+              <div className="h-2 w-full bg-slate-200 rounded-full">
+                {(() => {
+                  const meetsPolicy = passPolicyOk; // already computed above
+                  const widthPct = Math.min(100, Math.round((pwStrength.score / 5) * 100));
+                  const colorClass = meetsPolicy
+                    ? "bg-emerald-500"           // ✅ green ONLY when policy is met
+                    : pwStrength.score >= 3
+                    ? "bg-yellow-500"            // getting close
+                    : "bg-rose-500";             // weak
+
+                  return (
+                    <div
+                      className={`h-full ${colorClass} rounded-full transition-all`}
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  );
+                })()}
               </div>
-            )}
+
+              <p className="text-xs mt-1 text-slate-500">
+                Strength: {pwStrength.label} · Policy:{" "}
+                <span className={passPolicyOk ? "text-emerald-600" : "text-rose-600"}>
+                  {passPolicyOk ? "Met" : "Not met (8+ chars, letters, numbers & symbol)"}
+                </span>
+              </p>
+            </div>
+          )}
           </div>
 
           {/* Confirm Password */}
@@ -281,11 +290,12 @@ export default function RegisterPage() {
             type="submit"
             disabled={!isFormValid || submitting}
             className={`w-full py-2 rounded-lg text-white border-2 font-bold transition-all duration-300 ease-in-out
-              ${!isFormValid || submitting
-                ? "bg-black cursor-not-allowed opacity-60"
-                : "bg-black hover:bg-white hover:text-black hover:border-2 hover:border-black"}
+              ${
+                !isFormValid || submitting
+                  ? "bg-black cursor-not-allowed opacity-60"
+                  : "bg-black hover:bg-white hover:text-black hover:border-2 hover:border-black"
+              }
             `}
-
           >
             {submitting ? "Creating…" : "Create account"}
           </button>
