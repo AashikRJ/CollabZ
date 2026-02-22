@@ -72,7 +72,7 @@ export default function Navbar({ onAddPost }) {
             {/* Right side: user + logout */}
             <div className="flex items-center gap-2 sm:gap-3">
               <img
-                src={toImg(user?.profilePictureUrl)}
+                src={toImg(user?.profilePictureUrl) || "/avatar.png"}
                 alt={user?.displayName || "user"}
                 className="w-9 h-9 rounded-full object-cover ring-2 ring-white"
                 onError={onImgError}

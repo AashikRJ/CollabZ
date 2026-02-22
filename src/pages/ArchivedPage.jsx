@@ -104,7 +104,7 @@ export default function ArchivedPage() {
                 <div className="flex items-center gap-3 mb-2">
                   <div className="w-9 h-9 shrink-0 rounded-full overflow-hidden ring-1 ring-slate-200">
                     <img
-                      src={toImg(p.authorAvatarUrl)}
+                      src={toImg(p.authorAvatarUrl) || "/avatar.png"}
                       alt={p.authorName}
                       className="w-full h-full object-cover"
                       onError={onImgError}

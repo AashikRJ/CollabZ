@@ -104,13 +104,13 @@ export default function LoginPage() {
           </div>
 
           <button
-            type="submit"
-            disabled={submitting}
-            className="w-full bg-black text-white font-bold py-2 rounded-lg border-2 border-transparent hover:bg-white hover:text-black hover:border-black transition-all duration-300 ease-in-out disabled:opacity-60"
+  type="submit"
+  disabled={submitting}
+  className="w-full bg-black disabled:bg-gray-400 text-white font-bold py-2 rounded-lg border-2 border-transparent hover:bg-black hover:text-white hover:border-black transition-all duration-300 ease-in-out disabled:opacity-60"
+>
+  {submitting ? "Signing in…" : "Sign in"}
+</button>
 
-          >
-            {submitting ? "Signing in…" : "Sign in"}
-          </button>
         </form>
         <div className="mt-4 flex items-center justify-between text-sm text-gray-600">
           <a href="/forgot-password" className="text-blue-700 hover:underline">

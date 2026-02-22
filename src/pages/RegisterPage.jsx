@@ -61,13 +61,14 @@ export default function RegisterPage() {
   );
   const nameValid = useMemo(() => displayName.trim().length > 0, [displayName]);
 
-  // ✅ Updated password validation (letters, numbers & symbols, ≥8 chars)
+  // ✅ Updated password validation: ≥8 chars, at least 1 uppercase, 1 lowercase, 1 number, 1 symbol
   const passPolicyOk = useMemo(
     () =>
       password.length >= 8 &&
-      /[A-Za-z]/.test(password) &&
-      /\d/.test(password) &&
-      /[^A-Za-z0-9]/.test(password),
+      /[A-Z]/.test(password) &&      // at least one uppercase
+      /[a-z]/.test(password) &&      // at least one lowercase
+      /\d/.test(password) &&         // at least one digit
+      /[^A-Za-z0-9]/.test(password), // at least one symbol
     [password]
   );
 
@@ -82,7 +83,7 @@ export default function RegisterPage() {
   const nameMsg = !nameValid ? "Display name is required." : "";
   const emailMsg = !emailValid ? "Enter a valid email address." : "";
   const passMsg = !passPolicyOk
-    ? "Password must be ≥ 8 chars and include letters, numbers, and a symbol."
+    ? "Password must be ≥ 8 chars and include uppercase, lowercase, numbers, and a symbol."
     : "";
   const confirmMsg = !confirmOk ? "Passwords must match." : "";
 
@@ -236,35 +237,44 @@ export default function RegisterPage() {
             )}
 
             {password && (
-            <div className="mt-2">
-              {/* width still reflects overall strength; color reflects policy */}
-              <div className="h-2 w-full bg-slate-200 rounded-full">
-                {(() => {
-                  const meetsPolicy = passPolicyOk; // already computed above
-                  const widthPct = Math.min(100, Math.round((pwStrength.score / 5) * 100));
-                  const colorClass = meetsPolicy
-                    ? "bg-emerald-500"           // ✅ green ONLY when policy is met
-                    : pwStrength.score >= 3
-                    ? "bg-yellow-500"            // getting close
-                    : "bg-rose-500";             // weak
+              <div className="mt-2">
+                {/* width still reflects overall strength; color reflects policy */}
+                <div className="h-2 w-full bg-slate-200 rounded-full">
+                  {(() => {
+                    const meetsPolicy = passPolicyOk; // already computed above
+                    const widthPct = Math.min(
+                      100,
+                      Math.round((pwStrength.score / 5) * 100)
+                    );
+                    const colorClass = meetsPolicy
+                      ? "bg-emerald-500" // green ONLY when policy is met
+                      : pwStrength.score >= 3
+                      ? "bg-yellow-500" // getting close
+                      : "bg-rose-500"; // weak
 
-                  return (
-                    <div
-                      className={`h-full ${colorClass} rounded-full transition-all`}
-                      style={{ width: `${widthPct}%` }}
-                    />
-                  );
-                })()}
+                    return (
+                      <div
+                        className={`h-full ${colorClass} rounded-full transition-all`}
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    );
+                  })()}
+                </div>
+
+                <p className="text-xs mt-1 text-slate-500">
+                  Strength: {pwStrength.label} · Policy:{" "}
+                  <span
+                    className={
+                      passPolicyOk ? "text-emerald-600" : "text-rose-600"
+                    }
+                  >
+                    {passPolicyOk
+                      ? "Met"
+                      : "Not met (8+ chars, uppercase, lowercase, numbers & symbol)"}
+                  </span>
+                </p>
               </div>
-
-              <p className="text-xs mt-1 text-slate-500">
-                Strength: {pwStrength.label} · Policy:{" "}
-                <span className={passPolicyOk ? "text-emerald-600" : "text-rose-600"}>
-                  {passPolicyOk ? "Met" : "Not met (8+ chars, letters, numbers & symbol)"}
-                </span>
-              </p>
-            </div>
-          )}
+            )}
           </div>
 
           {/* Confirm Password */}
@@ -287,18 +297,19 @@ export default function RegisterPage() {
           </div>
 
           <button
-            type="submit"
-            disabled={!isFormValid || submitting}
-            className={`w-full py-2 rounded-lg text-white border-2 font-bold transition-all duration-300 ease-in-out
-              ${
-                !isFormValid || submitting
-                  ? "bg-black cursor-not-allowed opacity-60"
-                  : "bg-black hover:bg-white hover:text-black hover:border-2 hover:border-black"
-              }
-            `}
-          >
-            {submitting ? "Creating…" : "Create account"}
-          </button>
+  type="submit"
+  disabled={!isFormValid || submitting}
+  className={`w-full py-2 rounded-lg text-white border-2 font-bold transition-all duration-300 ease-in-out
+    ${
+      !isFormValid || submitting
+        ? "bg-gray-400 cursor-not-allowed opacity-60" // <- grey when disabled
+        : "bg-black hover:bg-black hover:text-white hover:border-2 hover:border-black"
+    }
+  `}
+>
+  {submitting ? "Creating…" : "Create account"}
+</button>
+
 
           <p className="mt-4 text-center text-sm text-gray-600">
             Already have an account?{" "}
@@ -312,7 +323,7 @@ export default function RegisterPage() {
         {showModal && (
           <div className="fixed inset-0 flex items-center justify-center bg-black/40">
             <div className="bg-white p-6 rounded-xl shadow-xl text-center w-80">
-              <h2 className="text-lg font-bold text-emerald-600">
+              <h2 className="text-lg font-bold text-black">
                 Registration Successful
               </h2>
               <p className="mt-2 text-sm text-gray-600">

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import CommentForm from "./CommentForm";
+import { toImg, onImgError } from "../lib/img";
 
 import API_BASE from "../lib/api";
-
 
 // Build a nested tree from a flat list
 function buildTree(items) {
@@ -25,13 +25,27 @@ function CommentItem({ node, currentUserId, onDelete, onReply }) {
   return (
     <li className="mb-4">
       <div className="bg-white border rounded-lg p-3">
-        <div className="text-sm text-slate-600 mb-1">
-          <span className="font-medium text-slate-800">{node.authorName}</span>{" "}
-          • {new Date(node.createdAt).toLocaleString()}
+        {/* Header: Avatar + name + time */}
+        <div className="flex items-start gap-3 mb-1">
+          <img
+            src={toImg(node.authorAvatarUrl) || "/avatar.png"}
+            onError={onImgError}
+            alt={node.authorName}
+            className="w-8 h-8 rounded-full object-cover mt-0.5"
+          />
+
+          <div className="text-sm text-slate-600">
+            <span className="font-medium text-slate-800">
+              {node.authorName}
+            </span>{" "}
+            • {new Date(node.createdAt).toLocaleString()}
+          </div>
         </div>
+
         <div className="text-sm text-slate-800 whitespace-pre-wrap">
           {node.content}
         </div>
+
         <div className="mt-2 flex gap-3 text-xs">
           <button
             onClick={() => onReply(node.id)}
@@ -83,10 +97,9 @@ export default function CommentThread({ post, open, onClose }) {
     setLoading(true);
     setErr("");
     try {
-      const res = await fetch(
-        `${API_BASE}/api/Comments/by-post/${post.id}`,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const res = await fetch(`${API_BASE}/api/Comments/by-post/${post.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (!res.ok) throw new Error();
       const data = await res.json(); // List<CommentDto>
       setFlat(Array.isArray(data) ? data : []);

@@ -1,4 +1,3 @@
-// src/pages/FeedPage.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import Navbar from "../components/Navbar";
 import ConfirmModal from "../components/ConfirmModal";
@@ -7,6 +6,11 @@ import PostComposer from "../components/PostComposer";
 import { toImg, onImgError } from "../lib/img";
 import CommentThread from "../components/CommentThread";
 import { Link } from "react-router-dom";
+import {
+  ChatBubbleLeftRightIcon,
+  TrashIcon,
+} from "@heroicons/react/24/outline";
+import { ChatBubbleOvalLeftIcon } from "@heroicons/react/24/outline";
 
 import API_BASE from "../lib/api";
 
@@ -26,8 +30,10 @@ export default function FeedPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [toast, setToast] = useState("");
   const [showCommentsFor, setShowCommentsFor] = useState(null);
-  // Delete confirm modal + toast
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+
+  // 3-dot menu state: track which post's menu is open
+  const [menuOpenFor, setMenuOpenFor] = useState(null);
 
   // Department-only client filter
   const [deptOnly, setDeptOnly] = useState(false);
@@ -44,8 +50,10 @@ export default function FeedPage() {
     (Array.isArray(user?.roles) && user.roles.includes("Manager")) ||
     user?.isManager === true;
 
-  // Dept lookup
+  // Dept lookup + list for dropdown
   const [deptMap, setDeptMap] = useState({});
+  const [departments, setDepartments] = useState([]);
+
   useEffect(() => {
     const loadDepts = async () => {
       try {
@@ -53,9 +61,13 @@ export default function FeedPage() {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         if (!res.ok) return;
+
         const data = await res.json();
+        const list = Array.isArray(data) ? data : [];
+        setDepartments(list);
+
         const map = {};
-        (Array.isArray(data) ? data : []).forEach((d) => {
+        list.forEach((d) => {
           if (d?.id != null) map[String(d.id)] = d.name || "";
         });
         setDeptMap(map);
@@ -87,7 +99,7 @@ export default function FeedPage() {
     try {
       const res = await fetch(
         `${API_BASE}/api/Posts?page=${page}&pageSize=${pageSize}`,
-        { headers: { Authorization: `Bearer ${token}`} }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
       if (!res.ok) throw new Error(`feed ${res.status}`);
       const data = await res.json();
@@ -153,13 +165,10 @@ export default function FeedPage() {
       prev.map((p) => (p.id === postId ? { ...p, isPinned: false } : p))
     );
     try {
-      const res = await fetch(
-        `${API_BASE}/api/Manager/posts/${postId}/unpin`,
-        {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
+      const res = await fetch(`${API_BASE}/api/Manager/posts/${postId}/unpin`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
       if (!res.ok) throw new Error();
       setToast("Post unpinned");
     } catch {
@@ -209,6 +218,80 @@ export default function FeedPage() {
     setShowComposer(false);
     await load();
     setToast("Post sent for approval");
+  };
+
+  // --- EDIT POST (frontend) ---
+  const [showEdit, setShowEdit] = useState(false);
+  const [editPost, setEditPost] = useState(null);
+
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+  const [editVisibility, setEditVisibility] = useState("Public");
+  const [editDepartmentId, setEditDepartmentId] = useState(null);
+
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const openEdit = (p) => {
+    setEditPost(p);
+    setEditTitle(p.title || "");
+    setEditContent(p.content || "");
+    setEditVisibility(p.visibility || "Public");
+    setEditDepartmentId(p.departmentId ?? null);
+    setShowEdit(true);
+  };
+
+  const closeEdit = () => {
+    setShowEdit(false);
+    setEditPost(null);
+    setEditTitle("");
+    setEditContent("");
+    setEditVisibility("Public");
+    setEditDepartmentId(null);
+  };
+
+  const saveEdit = async () => {
+    if (!editPost) return;
+
+    if (editVisibility === "Department" && !editDepartmentId) {
+      setToast("Select a department");
+      return;
+    }
+
+    setSavingEdit(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/Posts/${editPost.id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          title: editTitle,
+          content: editContent,
+          visibility: editVisibility,
+          departmentId:
+            editVisibility === "Department" ? editDepartmentId : null,
+          isArchived: editPost.isArchived ?? false,
+          media: editPost.media ?? [],
+        }),
+      });
+
+      if (!res.ok) {
+        const msg = await res.text();
+        throw new Error(msg || `Edit failed: ${res.status}`);
+      }
+
+      const updated = await res.json();
+      setItems((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+
+      setToast("Post updated");
+      closeEdit();
+    } catch (e) {
+      console.error(e);
+      setToast("Failed to update post");
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   // --- helper: robust check for video (supports old rows without type) ---
@@ -274,43 +357,125 @@ export default function FeedPage() {
         ) : (
           <ul className="space-y-4">
             {visibleItems.map((p) => (
-              <li key={p.id} className="bg-white rounded-xl border p-4">
-                
-                {/* Header */}
-                <div className="flex items-start mb-3">
-                  {/* Avatar */}
-                  <img
-                    src={toImg(p.authorAvatarUrl)}
-                    alt={p.authorName}
-                    className="w-10 h-10 rounded-full object-cover mr-3"
-                    onError={onImgError}
-                  />
-
-                  {/* Title + meta */}
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-slate-900 whitespace-normal break-words">
-                      {p.title}
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      by {p.authorName} • {new Date(p.createdAt).toLocaleString()}
-                    </div>
-                  </div>
-
-                  {/* ✅ Labels stacked vertically on the right */}
-                  <div className="flex flex-col items-end gap-1 ml-3">
+              <li
+                key={p.id}
+                className="bg-white rounded-xl border p-4 relative"
+              >
+                {/* Top-right section: Labels + 3-dot menu */}
+                <div className="absolute top-4 right-4 flex items-center gap-2">
+                  {/* Labels */}
+                  <div className="flex flex-col items-end gap-1">
                     {p.isPinned && (
                       <span className="text-[11px] px-2 py-0.5 rounded bg-amber-100 text-amber-800">
                         Pinned
                       </span>
                     )}
                     <span className="text-[11px] px-2 py-0.5 rounded bg-blue-50 text-blue-700">
-                      {p.visibility === "Department" ? "Department" : p.visibility}
+                      {p.visibility === "Department"
+                        ? "Department"
+                        : p.visibility}
                     </span>
                     {p.visibility === "Department" && nameForPost(p) && (
                       <span className="text-[11px] px-2 py-0.5 rounded bg-purple-100 text-purple-700">
                         {nameForPost(p)}
                       </span>
                     )}
+                  </div>
+
+                  {/* 3-dot menu button */}
+                  {(p.authorId === user.userId || isManager) && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        className="p-1 rounded-full hover:bg-slate-100 transition-colors"
+                        onClick={() =>
+                          setMenuOpenFor((prev) =>
+                            prev === p.id ? null : p.id
+                          )
+                        }
+                      >
+                        {/* 3-dot icon */}
+                        <span className="inline-flex flex-col justify-center items-center gap-[2px]">
+                          <span className="w-1 h-1 rounded-full bg-slate-500" />
+                          <span className="w-1 h-1 rounded-full bg-slate-500" />
+                          <span className="w-1 h-1 rounded-full bg-slate-500" />
+                        </span>
+                      </button>
+
+                      {/* Dropdown Menu */}
+                      {menuOpenFor === p.id && (
+                        <div className="absolute right-0 mt-1 w-40 bg-white border border-slate-200 rounded shadow-lg z-20 text-sm">
+                          {/* Edit (author only) */}
+                          {p.authorId === user.userId && !p.isArchived && (
+                            <button
+                              type="button"
+                              className="w-full text-left px-3 py-2 hover:bg-slate-100 transition-colors border-b border-slate-100"
+                              onClick={() => {
+                                openEdit(p);
+                                setMenuOpenFor(null);
+                              }}
+                            >
+                              Edit
+                            </button>
+                          )}
+
+                          {/* Archive (author only, and not archived) */}
+                          {p.authorId === user.userId && !p.isArchived && (
+                            <button
+                              type="button"
+                              className="w-full text-left px-3 py-2 hover:bg-slate-100 transition-colors border-b border-slate-100"
+                              onClick={() => {
+                                setSelectedId(p.id);
+                                setShowConfirm(true);
+                                setMenuOpenFor(null);
+                              }}
+                            >
+                              Archive
+                            </button>
+                          )}
+
+                          {/* Pin / Unpin (manager only) */}
+                          {isManager && (
+                            <button
+                              type="button"
+                              className="w-full text-left px-3 py-2 hover:bg-slate-100 transition-colors"
+                              onClick={() => {
+                                if (p.isPinned) {
+                                  unpinPost(p.id);
+                                } else {
+                                  pinPost(p.id);
+                                }
+                                setMenuOpenFor(null);
+                              }}
+                            >
+                              {p.isPinned ? "Unpin" : "Pin"}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Header */}
+                <div className="flex items-start mb-3">
+                  {/* Avatar */}
+                  <img
+                    src={toImg(p.authorAvatarUrl) || "/avatar.png"}
+                    alt={p.authorName}
+                    className="w-10 h-10 rounded-full object-cover mr-3"
+                    onError={onImgError}
+                  />
+
+                  {/* Title + meta */}
+                  <div className="flex-1 min-w-0 pr-32">
+                    <div className="font-medium text-slate-900 whitespace-normal break-words">
+                      {p.title}
+                    </div>
+                    <div className="text-xs text-slate-500">
+                      by {p.authorName} •{" "}
+                      {new Date(p.createdAt).toLocaleString()}
+                    </div>
                   </div>
                 </div>
 
@@ -336,7 +501,10 @@ export default function FeedPage() {
                               className="w-full h-auto block"
                               preload="metadata"
                             >
-                              <source src={src} type={m?.contentType || "video/mp4"} />
+                              <source
+                                src={src}
+                                type={m?.contentType || "video/mp4"}
+                              />
                               Your browser does not support the video tag.
                             </video>
                           ) : (
@@ -362,53 +530,29 @@ export default function FeedPage() {
                 {/* Footer actions */}
                 <div className="mt-2 flex items-center gap-3">
                   <button
-                    onClick={() => setShowCommentsFor(p)}
-                    className="text-sm px-3 py-1.5 rounded bg-slate-200 text-slate-800 hover:bg-slate-500 hover:text-white transition-colors duration-300 ease-in-out"
-                  >
-                    Comments
-                  </button>
+  onClick={() => setShowCommentsFor(p)}
+  className="w-6 h-6 flex items-center justify-center rounded
+             bg-slate-200 text-slate-800
+             hover:bg-slate-500 hover:text-white transition"
+  title="Comments"
+>
+  <ChatBubbleOvalLeftIcon className="w-4 h-4" />
+</button>
 
-                  {p.authorId === user.userId && !p.isArchived && (
-                    <>
-                      <button
-                        onClick={() => {
-                          setSelectedId(p.id);
-                          setShowConfirm(true);
-                        }}
-                        className="text-sm px-3 py-1.5 rounded bg-slate-200 text-slate-800 hover:bg-slate-500 hover:text-white transition-colors duration-300 ease-in-out"
-                      >
-                        Archive
-                      </button>
-                      <button
-                        onClick={() => {
-                          setSelectedId(p.id);
-                          setShowDeleteConfirm(true);
-                        }}
-                        className="text-sm px-3 py-1.5 rounded bg-slate-200 text-slate-800 hover:bg-slate-500 hover:text-white transition-colors duration-300 ease-in-out"
-                      >
-                        Delete
-                      </button>
-                    </>
-                  )}
-
-                  {isManager && (
-                    <>
-                      {p.isPinned ? (
-                        <button
-                          onClick={() => unpinPost(p.id)}
-                          className="text-sm px-3 py-1.5 rounded bg-amber-100 text-amber-800 hover:bg-amber-500 hover:text-white transition-colors duration-300 ease-in-out"
-                        >
-                          Unpin
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => pinPost(p.id)}
-                          className="text-sm px-3 py-1.5 rounded bg-amber-100 text-amber-800 hover:bg-amber-500 hover:text-white transition-colors duration-300 ease-in-out"
-                        >
-                          Pin
-                        </button>
-                      )}
-                    </>
+                  {/* Delete button - footer (author only) */}
+                  {p.authorId === user.userId && (
+                    <button
+  onClick={() => {
+    setSelectedId(p.id);
+    setShowDeleteConfirm(true);
+  }}
+  className="w-6 h-6 flex items-center justify-center rounded
+             bg-slate-200 text-slate-800
+             hover:bg-rose-500 hover:text-white transition"
+  title="Delete post"
+>
+  <TrashIcon className="w-4 h-4" />
+</button>
                   )}
                 </div>
               </li>
@@ -445,6 +589,115 @@ export default function FeedPage() {
           </div>
         </div>
       )}
+
+      {/* Edit Modal */}
+      {showEdit && editPost && (
+        <div className="fixed inset-0 z-50">
+          <div
+            className="absolute inset-0 bg-black/50"
+            onClick={savingEdit ? undefined : closeEdit}
+          />
+          <div className="absolute inset-0 flex items-center justify-center p-4">
+            <div className="w-full max-w-2xl bg-white rounded-2xl shadow-xl">
+              <div className="flex items-center justify-between px-5 py-3 border-b">
+                <h3 className="text-lg font-semibold">Edit Post</h3>
+                <button
+                  onClick={savingEdit ? undefined : closeEdit}
+                  className="text-slate-500 hover:text-slate-700"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3">
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Title
+                  </label>
+                  <input
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="mt-1 w-full border rounded px-3 py-2 text-sm"
+                    placeholder="Title"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Content
+                  </label>
+                  <textarea
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    className="mt-1 w-full border rounded px-3 py-2 text-sm min-h-[140px]"
+                    placeholder="Write something..."
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium text-slate-700">
+                    Visibility
+                  </label>
+                  <select
+                    value={editVisibility}
+                    onChange={(e) => setEditVisibility(e.target.value)}
+                    className="mt-1 w-full border rounded px-3 py-2 text-sm"
+                  >
+                    <option value="Public">Public</option>
+                    <option value="Department">Department</option>
+                  </select>
+                </div>
+
+                {editVisibility === "Department" && (
+                  <div>
+                    <label className="text-sm font-medium text-slate-700">
+                      Department
+                    </label>
+                    <select
+                      value={editDepartmentId || ""}
+                      onChange={(e) =>
+                        setEditDepartmentId(e.target.value || null)
+                      }
+                      className="mt-1 w-full border rounded px-3 py-2 text-sm"
+                    >
+                      <option value="">Select department</option>
+                      {departments.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    {!editDepartmentId && (
+                      <div className="text-xs text-rose-600 mt-1">
+                        Please select a department for Department visibility.
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    onClick={closeEdit}
+                    disabled={savingEdit}
+                    className="text-sm px-3 py-1.5 rounded bg-slate-100 text-slate-800 hover:bg-slate-200 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={saveEdit}
+                    disabled={savingEdit}
+                    className="text-sm px-3 py-1.5 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {savingEdit ? "Saving..." : "Save"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showCommentsFor && (
         <CommentThread
           post={showCommentsFor}

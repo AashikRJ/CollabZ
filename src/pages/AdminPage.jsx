@@ -475,7 +475,7 @@ function PendingList({
           <div key={p.id} className="bg-white rounded-2xl border p-4">
             <div className="flex items-center gap-3 mb-2">
               <img
-                src={toImg(p.authorAvatarUrl || p.author?.avatarUrl)}
+                src={toImg(p.authorAvatarUrl || p.author?.avatarUrl) || "/avatar.png"}
                 alt={p.authorName?.trim() || "Author"}
                 className="w-9 h-9 rounded-full object-cover"
                 onError={onImgError}

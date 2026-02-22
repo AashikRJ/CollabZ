@@ -107,7 +107,7 @@ export default function ProfilePage() {
               {/* Top section */}
               <div className="flex items-center gap-4 mb-6">
                 <img
-                  src={toImg(me.profilePictureUrl)}
+                  src={toImg(me.profilePictureUrl) || "/avatar.png"}
                   alt={me.displayName}
                   className="w-20 h-20 rounded-full object-cover border"
                   onError={onImgError}
@@ -124,7 +124,7 @@ export default function ProfilePage() {
               </div>
 
               {/* Upload avatar */}
-              <form onSubmit={uploadAvatar} className="space-y-3">
+              <form onSubmit={uploadAvatar}  className="space-y-3">
                 <div>
                   <label className="block text-sm font-medium text-slate-700">
                     Change profile picture

@@ -43,7 +43,7 @@ export default function AdminFeed({
   return (
     <div className="space-y-4">
       {allPosts.map((p) => {
-        const avatarSrc = _toImg(p.authorAvatarUrl || p.author?.avatarUrl || p.author?.profilePictureUrl);
+        const avatarSrc = _toImg(p.authorAvatarUrl || p.author?.avatarUrl || p.author?.profilePictureUrl || "/avatar.png");
 
         return (
           <div key={p.id} className="bg-white rounded-2xl border p-4">
