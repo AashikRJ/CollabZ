@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>SignalR Feed Test</title></head>
+<body>
+  <h3>SignalR Feed Test</h3>
+  <p>1) Paste a valid JWT below (from Swagger login). 2) Click Connect. 3) Create a Post or Comment in Swagger.</p>
+  <input id="token" placeholder="Paste JWT here" style="width:640px; padding:6px" />
+  <button id="connect">Connect</button>
+  <span id="status" style="margin-left:10px; font-family:monospace;"></span>
+  <div style="margin-top:10px;">
+    <button id="join">Join Post</button>
+    <input id="postId" placeholder="PostId (for JoinPost group)" style="width:320px; padding:6px" />
+  </div>
+  <pre id="log" style="margin-top:12px; height:420px; overflow:auto; background:#111; color:#0f0; padding:10px; border-radius:6px;"></pre>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+  <script>
+    const log = m => { const el = document.getElementById('log'); el.textContent += m + '\n'; el.scrollTop = el.scrollHeight; };
+    const setStatus = s => document.getElementById('status').textContent = s;
+
+    let conn;
+    document.getElementById('connect').onclick = async () => {
+      const token = document.getElementById('token').value.trim();
+      if (!token) { alert('Paste a JWT first'); return; }
+
+      conn = new signalR.HubConnectionBuilder()
+        .withUrl("/hubs/wall", { accessTokenFactory: () => token })
+        .withAutomaticReconnect()
+        .build();
+
+      conn.on("PostEvent", e => log("PostEvent: " + JSON.stringify(e)));
+      conn.on("CommentEvent", e => log("CommentEvent: " + JSON.stringify(e)));
+
+      conn.onreconnecting(() => setStatus("reconnecting..."));
+      conn.onreconnected(() => setStatus("connected"));
+      conn.onclose(() => setStatus("disconnected"));
+
+      try {
+        await conn.start();
+        setStatus("connected");
+        log("Connected to /hubs/wall");
+      } catch (err) {
+        setStatus("error");
+        log("Error: " + err);
+      }
+    };
+
+    document.getElementById('join').onclick = async () => {
+      if (!conn) { alert('Connect first'); return; }
+      const pid = document.getElementById('postId').value.trim();
+      if (!pid) { alert('Enter a PostId'); return; }
+      try {
+        await conn.invoke("JoinPost", pid);
+        log("Joined post group: post:" + pid);
+      } catch (e) {
+        log("JoinPost error: " + e);
+      }
+    };
+  </script>
+</body>
+</html>
